@@ -15,7 +15,7 @@ func NewEcdsa() Ecdsa {
 }
 
 /**
- * Ecdsa 加密
+ * Ecdsa
  *
  * @create 2022-4-3
  * @author deatil
