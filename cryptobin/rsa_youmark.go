@@ -2,97 +2,17 @@ package cryptobin
 
 import (
     "errors"
-    "crypto"
     "crypto/rsa"
     "encoding/pem"
-
-    youmarkPkcs8 "github.com/youmark/pkcs8"
-)
-
-var (
-    // 创建私钥默认可用选项
-    // HMACHash 目前支持 SHA256 和 SHA1
-    Youmark_AES128CBC_SHA256 = youmarkPkcs8.Opts{
-        Cipher: youmarkPkcs8.AES128CBC,
-        KDFOpts: youmarkPkcs8.PBKDF2Opts{
-            SaltSize: 8,
-            IterationCount: 2048,
-            HMACHash: crypto.SHA256,
-        },
-    }
-
-    Youmark_AES192CBC_SHA256 = youmarkPkcs8.Opts{
-        Cipher: youmarkPkcs8.AES192CBC,
-        KDFOpts: youmarkPkcs8.PBKDF2Opts{
-            SaltSize: 8,
-            IterationCount: 1000,
-            HMACHash: crypto.SHA256,
-        },
-    }
-
-    Youmark_AES256CBC_SHA256 = youmarkPkcs8.Opts{
-        Cipher: youmarkPkcs8.AES256CBC,
-        KDFOpts: youmarkPkcs8.PBKDF2Opts{
-            SaltSize: 16,
-            IterationCount: 2000,
-            HMACHash: crypto.SHA256,
-        },
-    }
-
-    Youmark_AES128GCM_SHA256 = youmarkPkcs8.Opts{
-        Cipher: youmarkPkcs8.AES128GCM,
-        KDFOpts: youmarkPkcs8.PBKDF2Opts{
-            SaltSize: 8,
-            IterationCount: 2048,
-            HMACHash: crypto.SHA256,
-        },
-    }
-
-    Youmark_AES192GCM_SHA256 = youmarkPkcs8.Opts{
-        Cipher: youmarkPkcs8.AES192GCM,
-        KDFOpts: youmarkPkcs8.PBKDF2Opts{
-            SaltSize: 8,
-            IterationCount: 10000,
-            HMACHash: crypto.SHA256,
-        },
-    }
-
-    Youmark_AES256GCM_SHA256 = youmarkPkcs8.Opts{
-        Cipher: youmarkPkcs8.AES256GCM,
-        KDFOpts: youmarkPkcs8.PBKDF2Opts{
-            SaltSize: 16,
-            IterationCount: 16,
-            HMACHash: crypto.SHA256,
-        },
-    }
-
-    Youmark_TripleDESCBC_SHA1 = youmarkPkcs8.Opts{
-        Cipher: youmarkPkcs8.TripleDESCBC,
-        KDFOpts: youmarkPkcs8.PBKDF2Opts{
-            SaltSize: 16,
-            IterationCount: 16,
-            HMACHash: crypto.SHA1,
-        },
-    }
-
-    Youmark_AES256CBC_Scrypt = youmarkPkcs8.Opts{
-        Cipher: youmarkPkcs8.AES256CBC,
-        KDFOpts: youmarkPkcs8.ScryptOpts{
-            CostParameter:            1 << 2,
-            BlockSize:                8,
-            ParallelizationParameter: 1,
-            SaltSize:                 16,
-        },
-    }
 )
 
 // 设置私钥带密码
-func RsaFromYoumarkPKCS8WithPassword(key []byte, password string) Rsa {
-    return NewRsa().FromYoumarkPKCS8WithPassword(key, password)
+func RsaFromYoumarkPKCS8PrivateKeyWithPassword(key []byte, password string) Rsa {
+    return NewRsa().FromYoumarkPKCS8PrivateKeyWithPassword(key, password)
 }
 
 // 设置私钥带密码
-func (this Rsa) FromYoumarkPKCS8WithPassword(key []byte, password string) Rsa {
+func (this Rsa) FromYoumarkPKCS8PrivateKeyWithPassword(key []byte, password string) Rsa {
     var err error
 
     // 解析 PEM block
@@ -104,7 +24,7 @@ func (this Rsa) FromYoumarkPKCS8WithPassword(key []byte, password string) Rsa {
     }
 
     var parsedKey any
-    if parsedKey, _, err = youmarkPkcs8.ParsePrivateKey(block.Bytes, []byte(password)); err != nil {
+    if parsedKey, _, err = YoumarkPKCS8ParsePrivateKey(block.Bytes, []byte(password)); err != nil {
         this.Error = err
 
         return this
@@ -124,16 +44,16 @@ func (this Rsa) FromYoumarkPKCS8WithPassword(key []byte, password string) Rsa {
 }
 
 // 创建私钥带密码
-func (this Rsa) CreateYoumarkPKCS8WithPassword(password string, opt ...youmarkPkcs8.Opts) Rsa {
-    var opts youmarkPkcs8.Opts
+func (this Rsa) CreateYoumarkPKCS8PrivateKeyWithPassword(password string, opt ...YoumarkPKCS8Opts) Rsa {
+    var opts YoumarkPKCS8Opts
 
     if len(opt) > 0 {
         opts = opt[0]
     } else {
-        opts = Youmark_AES256CBC_SHA256
+        opts = Youmark_PKCS8_AES256CBC_SHA256
     }
 
-    der, err := youmarkPkcs8.MarshalPrivateKey(this.privateKey, []byte(password), &opts)
+    der, err := YoumarkPKCS8MarshalPrivateKey(this.privateKey, []byte(password), &opts)
     if err != nil {
         this.Error = err
 
