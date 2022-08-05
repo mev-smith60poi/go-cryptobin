@@ -2,7 +2,6 @@ package pkcs8
 
 import (
     "errors"
-    "crypto/rand"
     "crypto/cipher"
     "encoding/asn1"
 )
@@ -90,10 +89,4 @@ func (this CipherGCM) Decrypt(key, param, ciphertext []byte) ([]byte, error) {
     }
 
     return aead.Open(nil, params.Nonce, ciphertext, nil)
-}
-
-func genRandom(len int) ([]byte, error) {
-    value := make([]byte, len)
-    _, err := rand.Read(value)
-    return value, err
 }

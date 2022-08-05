@@ -2,7 +2,6 @@ package pkcs8
 
 import (
     "errors"
-    "crypto/x509"
     "crypto/rand"
     "crypto/cipher"
     "encoding/asn1"
@@ -31,30 +30,25 @@ func (this CipherCBC) OID() asn1.ObjectIdentifier {
 
 // 加密
 func (this CipherCBC) Encrypt(key, plaintext []byte) ([]byte, []byte, error) {
-    block, err := this.cipherFunc(key)
-    if err != nil {
-        return nil, nil, errors.New("pkcs8:" + err.Error() + " failed to create cipher")
-    }
+    // 加密数据补码
+    plaintext = pkcs7Padding(plaintext, this.blockSize)
 
-    pad := this.blockSize - len(plaintext)%this.blockSize
-    if pad == 0 {
-        pad = this.blockSize
-    }
-
-    encrypted := make([]byte, len(plaintext), len(plaintext)+pad)
-
-    copy(encrypted, plaintext)
-    for i := 0; i < pad; i++ {
-        encrypted = append(encrypted, byte(pad))
-    }
-
+    // 随机生成 iv
     iv := make(cbcParams, this.blockSize)
     if _, err := rand.Read(iv); err != nil {
         return nil, nil, errors.New("pkcs8:" + err.Error() + " failed to generate IV")
     }
 
+    block, err := this.cipherFunc(key)
+    if err != nil {
+        return nil, nil, errors.New("pkcs8:" + err.Error() + " failed to create cipher")
+    }
+
+    // 需要保存的加密数据
+    encrypted := make([]byte, len(plaintext))
+
     enc := cipher.NewCBCEncrypter(block, iv)
-    enc.CryptBlocks(encrypted, encrypted)
+    enc.CryptBlocks(encrypted, plaintext)
 
     // 编码 iv
     paramBytes, err := asn1.Marshal(iv)
@@ -67,12 +61,7 @@ func (this CipherCBC) Encrypt(key, plaintext []byte) ([]byte, []byte, error) {
 
 // 解密
 func (this CipherCBC) Decrypt(key, params, ciphertext []byte) ([]byte, error) {
-    block, err := this.cipherFunc(key)
-    if err != nil {
-        return nil, err
-    }
-
-    // 解析 iv
+    // 解析出 iv
     var iv cbcParams
     if _, err := asn1.Unmarshal(params, &iv); err != nil {
         return nil, errors.New("pkcs8: invalid iv parameters")
@@ -80,30 +69,23 @@ func (this CipherCBC) Decrypt(key, params, ciphertext []byte) ([]byte, error) {
 
     plaintext := make([]byte, len(ciphertext))
 
+    block, err := this.cipherFunc(key)
+    if err != nil {
+        return nil, err
+    }
+
     mode := cipher.NewCBCDecrypter(block, iv)
     mode.CryptBlocks(plaintext, ciphertext)
 
-    // 解析加密数据
+    // 判断数据是否为填充数据
     blockSize := block.BlockSize()
     dlen := len(plaintext)
     if dlen == 0 || dlen%blockSize != 0 {
         return nil, errors.New("pkcs8: invalid padding")
     }
 
-    last := int(plaintext[dlen-1])
-    if dlen < last {
-        return nil, x509.IncorrectPasswordError
-    }
-    if last == 0 || last > blockSize {
-        return nil, x509.IncorrectPasswordError
-    }
+    // 解析加密数据
+    plaintext = pkcs7UnPadding(plaintext)
 
-    // 保证最后填充数据为连续数据
-    for _, val := range plaintext[dlen-last:] {
-        if int(val) != last {
-            return nil, x509.IncorrectPasswordError
-        }
-    }
-
-    return plaintext[:dlen-last], nil
+    return plaintext, nil
 }
