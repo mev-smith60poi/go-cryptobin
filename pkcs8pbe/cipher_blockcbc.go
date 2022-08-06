@@ -19,6 +19,8 @@ type CipherBlockCBC struct {
     cipherFunc     func(key []byte) (cipher.Block, error)
     // hash 摘要
     hashFunc       func() hash.Hash
+    // 密钥生成
+    derivedKeyFunc func(password string, salt string, iter int, keyLen int, h func() hash.Hash) ([]byte, []byte)
     // 与 key 长度相关
     keySize        int
     // 与 iv 长度相关
@@ -49,7 +51,7 @@ func (this CipherBlockCBC) Encrypt(password, plaintext []byte) ([]byte, []byte, 
         return nil, nil, errors.New(err.Error() + " failed to generate salt")
     }
 
-    key, iv := derivedKey(string(password), string(salt), this.iterationCount, this.keySize, this.hashFunc)
+    key, iv := this.derivedKeyFunc(string(password), string(salt), this.iterationCount, this.keySize, this.hashFunc)
 
     iv = iv[:this.blockSize]
 
@@ -83,7 +85,7 @@ func (this CipherBlockCBC) Decrypt(password, params, ciphertext []byte) ([]byte,
         return nil, errors.New("pkcs8: invalid PBES2 parameters")
     }
 
-    key, iv := derivedKey(string(password), string(param.Salt), param.IterationCount, this.keySize, this.hashFunc)
+    key, iv := this.derivedKeyFunc(string(password), string(param.Salt), param.IterationCount, this.keySize, this.hashFunc)
 
     iv = iv[:this.blockSize]
 
