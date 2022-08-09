@@ -75,21 +75,34 @@ func (this CipherCCM) Decrypt(key, param, ciphertext []byte) ([]byte, error) {
         return nil, err
     }
 
+    var nonce []byte
+
+    isGcmICV := true
+
     // 解析参数
     var params ccmParams
     _, err = asn1.Unmarshal(param, &params)
     if err != nil {
-        return nil, err
+        isGcmICV = false
+
+        _, err = asn1.Unmarshal(param, &nonce)
+        if err != nil {
+            return nil, errors.New("pkcs8: invalid param type")
+        }
+    } else {
+        nonce = params.Nonce
     }
 
-    aead, err := cryptobin_cipher.NewCCMWithNonceSize(block, len(params.Nonce))
+    aead, err := cryptobin_cipher.NewCCMWithNonceSize(block, len(nonce))
     if err != nil {
         return nil, err
     }
 
-    if params.ICVLen != aead.Overhead() {
-        return nil, errors.New("pkcs8: invalid tag size")
+    if isGcmICV {
+        if params.ICVLen != aead.Overhead() {
+            return nil, errors.New("pkcs8: invalid tag size")
+        }
     }
 
-    return aead.Open(nil, params.Nonce, ciphertext, nil)
+    return aead.Open(nil, nonce, ciphertext, nil)
 }
