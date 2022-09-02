@@ -81,15 +81,15 @@ func (this KeyEcdsa) Parse(rest []byte) (crypto.PrivateKey, error) {
     }
 
     var curve elliptic.Curve
-        switch key.Curve {
-            case "nistp256":
-                curve = elliptic.P256()
-            case "nistp384":
-                curve = elliptic.P384()
-            case "nistp521":
-                curve = elliptic.P521()
-            default:
-                return nil, errors.Errorf("error decoding key: unsupported elliptic curve %s", key.Curve)
+    switch key.Curve {
+        case "nistp256":
+            curve = elliptic.P256()
+        case "nistp384":
+            curve = elliptic.P384()
+        case "nistp521":
+            curve = elliptic.P521()
+        default:
+            return nil, errors.Errorf("error decoding key: unsupported elliptic curve %s", key.Curve)
     }
 
     N := curve.Params().N
