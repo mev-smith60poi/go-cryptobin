@@ -8,7 +8,7 @@ import (
 )
 
 // pbe 数据
-type pbeBlockParams struct {
+type pbeParams struct {
     Salt           []byte
     IterationCount int
 }
@@ -65,7 +65,7 @@ func (this CipherBlockCBC) Encrypt(password, plaintext []byte) ([]byte, []byte, 
     enc.CryptBlocks(encrypted, plaintext)
 
     // 返回数据
-    paramBytes, err := asn1.Marshal(pbeBlockParams{
+    paramBytes, err := asn1.Marshal(pbeParams{
         Salt:           salt,
         IterationCount: this.iterationCount,
     })
@@ -78,7 +78,7 @@ func (this CipherBlockCBC) Encrypt(password, plaintext []byte) ([]byte, []byte, 
 
 // 解密
 func (this CipherBlockCBC) Decrypt(password, params, ciphertext []byte) ([]byte, error) {
-    var param pbeBlockParams
+    var param pbeParams
     if _, err := asn1.Unmarshal(params, &param); err != nil {
         return nil, errors.New("pkcs8: invalid PBES2 parameters")
     }
