@@ -167,14 +167,14 @@ func (this Curve25519) CreatePublicKey() Curve25519 {
 }
 
 // 根据公钥和私钥生成密钥
-func (this Curve25519) CreateSecret() Curve25519 {
+func (this Curve25519) CreateSecretKey() Curve25519 {
     if this.privateKey == nil {
-        err := errors.New("Curve25519: [CreateSecret()] privateKey error.")
+        err := errors.New("Curve25519: [CreateSecretKey()] privateKey error.")
         return this.AppendError(err)
     }
 
     if this.publicKey == nil {
-        err := errors.New("Curve25519: [CreateSecret()] publicKey error.")
+        err := errors.New("Curve25519: [CreateSecretKey()] publicKey error.")
         return this.AppendError(err)
     }
 
