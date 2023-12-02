@@ -26,14 +26,14 @@ func Test_Enigma(t *testing.T) {
             t.Fatal(err.Error())
         }
 
-        cipher1.Encrypt(encrypted[:], value)
+        cipher1.XORKeyStream(encrypted[:], value)
 
         cipher2, err := NewCipher(key)
         if err != nil {
             t.Fatal(err.Error())
         }
 
-        cipher2.Decrypt(decrypted[:], encrypted[:])
+        cipher2.XORKeyStream(decrypted[:], encrypted[:])
 
         if !bytes.Equal(decrypted[:], value[:]) {
             t.Errorf("encryption/decryption failed: % 02x != % 02x\n", decrypted, value)
@@ -59,7 +59,7 @@ func Test_Check(t *testing.T) {
     }
 
     encrypted := make([]byte, len(plainBytes))
-    cipher.Encrypt(encrypted, plainBytes)
+    cipher.XORKeyStream(encrypted, plainBytes)
 
     if ciphertext != fmt.Sprintf("%x", encrypted) {
         t.Errorf("Encrypt error: act=%x, old=%s\n", encrypted, ciphertext)
@@ -71,7 +71,7 @@ func Test_Check(t *testing.T) {
     }
 
     decrypted := make([]byte, len(cipherBytes))
-    cipher2.Decrypt(decrypted, cipherBytes)
+    cipher2.XORKeyStream(decrypted, cipherBytes)
 
     if plaintext != fmt.Sprintf("%x", decrypted) {
         t.Errorf("Decrypt error: act=%x, old=%s\n", decrypted, plaintext)
