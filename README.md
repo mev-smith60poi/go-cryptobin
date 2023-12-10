@@ -2,6 +2,8 @@
 
 go-cryptobin 是 go 的常用加密解密库
 
+[中文](README.md) | [Enlish](README_EN.md)
+
 
 ### 项目介绍
 
