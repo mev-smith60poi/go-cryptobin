@@ -53,7 +53,7 @@ func bytesToUint32(inp []byte) (blk uint32) {
     return
 }
 
-func Uint32ToBytes(blk uint32) [4]byte {
+func uint32ToBytes(blk uint32) [4]byte {
     var sav [4]byte
 
     if littleEndian {
