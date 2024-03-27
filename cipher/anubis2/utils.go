@@ -5,7 +5,7 @@ import (
 )
 
 // Endianness option
-const littleEndian bool = true
+const littleEndian bool = false
 
 func keyToUint32s(b []byte) []uint32 {
     size := len(b) / 4
@@ -42,7 +42,7 @@ func bytesToUint32s(inp []byte) [4]uint32 {
     return blk
 }
 
-func uint32sToBytes(blk [4]uint32) [16]byte {
+func uint32sToBytes(blk [4]uint32) []byte {
     var sav [16]byte
 
     if littleEndian {
@@ -57,12 +57,5 @@ func uint32sToBytes(blk [4]uint32) [16]byte {
         binary.BigEndian.PutUint32(sav[12:], blk[3])
     }
 
-    return sav
-}
-
-func swap_uint32(val uint32) uint32 {
-    return (val & 0xff000000) >> 24 |
-           (val & 0x00ff0000) >>  8 |
-           (val & 0x0000ff00) <<  8 |
-           (val & 0x000000ff) << 24
+    return sav[:]
 }
