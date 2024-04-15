@@ -23,7 +23,7 @@ var (
     three = big.NewInt(3)
 )
 
-func newrcurve(twisted elliptic.Curve, params *elliptic.CurveParams, z *big.Int) *rcurve {
+func newRcurve(twisted elliptic.Curve, params *elliptic.CurveParams, z *big.Int) *rcurve {
     zinv := new(big.Int).ModInverse(z, params.P)
     return &rcurve{
         twisted: twisted,
