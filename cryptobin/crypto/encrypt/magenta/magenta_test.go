@@ -21,7 +21,7 @@ func Test_Magenta(t *testing.T) {
     cypt := crypto.FromString(data).
         SetKey("dfertf12dfertf12dfertf12dfertf12").
         SetIv("dfertf1d2fgtyf12").
-        WithMultiple(Magenta).
+        MultipleBy(Magenta).
         CBC().
         PKCS7Padding().
         Encrypt()
@@ -32,7 +32,7 @@ func Test_Magenta(t *testing.T) {
     cyptde := crypto.FromBase64String(cyptStr).
         SetKey("dfertf12dfertf12dfertf12dfertf12").
         SetIv("dfertf1d2fgtyf12").
-        WithMultiple(Magenta).
+        MultipleBy(Magenta).
         CBC().
         PKCS7Padding().
         Decrypt()
