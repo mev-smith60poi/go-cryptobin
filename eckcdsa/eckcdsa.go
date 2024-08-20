@@ -20,20 +20,24 @@ var (
     ErrInvalidK           = errors.New("go-cryptobin/eckcdsa: use another K")
     ErrInvalidInteger     = errors.New("go-cryptobin/eckcdsa: invalid integer")
     ErrInvalidASN1        = errors.New("go-cryptobin/eckcdsa: invalid ASN.1")
+    ErrInvalidSignerOpts  = errors.New("go-cryptobin/eckcdsa: opts must be *SignerOpts")
 )
 
-var (
-    one = big.NewInt(1)
-    two = big.NewInt(2)
-)
+// hash Func
+type Hasher = func() hash.Hash
 
 // SignerOpts contains options for creating and verifying EC-KCDSA signatures.
 type SignerOpts struct {
-    Hash crypto.Hash
+    Hash Hasher
 }
 
 // HashFunc returns opts.Hash
 func (opts *SignerOpts) HashFunc() crypto.Hash {
+    return crypto.Hash(0)
+}
+
+// GetHash returns func() hash.Hash
+func (opts *SignerOpts) GetHash() Hasher {
     return opts.Hash
 }
 
@@ -41,8 +45,7 @@ func (opts *SignerOpts) HashFunc() crypto.Hash {
 type PublicKey struct {
     elliptic.Curve
 
-    X *big.Int
-    Y *big.Int
+    X, Y *big.Int
 }
 
 // Equal reports whether pub and x have the same value.
@@ -58,8 +61,13 @@ func (pub *PublicKey) Equal(x crypto.PublicKey) bool {
 }
 
 // Verify asn.1 marshal data
-func (pub *PublicKey) Verify(msg, sign []byte, opts crypto.SignerOpts) bool {
-    return Verify(pub, opts.HashFunc().New(), msg, sign)
+func (pub *PublicKey) Verify(msg, sign []byte, opts crypto.SignerOpts) (bool, error) {
+    opt, ok := opts.(*SignerOpts)
+    if !ok {
+        return false, ErrInvalidSignerOpts
+    }
+
+    return Verify(pub, opt.GetHash(), msg, sign), nil
 }
 
 // ec-kcdsa PrivateKey
@@ -87,7 +95,12 @@ func (priv *PrivateKey) Public() crypto.PublicKey {
 
 // crypto.Signer
 func (priv *PrivateKey) Sign(rand io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
-    return Sign(rand, priv, opts.HashFunc().New(), digest)
+    opt, ok := opts.(*SignerOpts)
+    if !ok {
+        return nil, ErrInvalidSignerOpts
+    }
+
+    return Sign(rand, priv, opt.GetHash(), digest)
 }
 
 // Generate the paramters
@@ -108,7 +121,7 @@ func GenerateKey(c elliptic.Curve, randReader io.Reader) (*PrivateKey, error) {
 }
 
 // Sign data returns the ASN.1 encoded signature.
-func Sign(rand io.Reader, priv *PrivateKey, h hash.Hash, data []byte) (sig []byte, err error) {
+func Sign(rand io.Reader, priv *PrivateKey, h Hasher, data []byte) (sig []byte, err error) {
     r, s, err := SignToRS(rand, priv, h, data)
     if err != nil {
         return nil, err
@@ -119,7 +132,7 @@ func Sign(rand io.Reader, priv *PrivateKey, h hash.Hash, data []byte) (sig []byt
 
 // Verify verifies the ASN.1 encoded signature, sig, M, of hash using the
 // public key, pub. Its return value records whether the signature is valid.
-func Verify(pub *PublicKey, h hash.Hash, data, sig []byte) bool {
+func Verify(pub *PublicKey, h Hasher, data, sig []byte) bool {
     r, s, err := parseSignature(sig)
     if err != nil {
         return false
@@ -178,8 +191,26 @@ func parseSignature(sig []byte) (r, s []byte, err error) {
     return r, s, nil
 }
 
-// Sign data
-func SignToRS(rand io.Reader, priv *PrivateKey, h hash.Hash, msg []byte) (r, s *big.Int, err error) {
+/**
+ *| IUF - EC-KCDSA signature
+ *|
+ *| IUF  1. Compute h = H(z||m)
+ *|   F  2. If |H| > bitlen(q), set h to beta' rightmost bits of
+ *|         bitstring h (w/ beta' = 8 * ceil(bitlen(q) / 8)), i.e.
+ *|         set h to I2BS(beta', BS2I(|H|, h) mod 2^beta')
+ *|   F  3. Get a random value k in ]0,q[
+ *|   F  4. Compute W = (W_x,W_y) = kG
+ *|   F  5. Compute r = H(FE2OS(W_x)).
+ *|   F  6. If |H| > bitlen(q), set r to beta' rightmost bits of
+ *|         bitstring r (w/ beta' = 8 * ceil(bitlen(q) / 8)), i.e.
+ *|         set r to I2BS(beta', BS2I(|H|, r) mod 2^beta')
+ *|   F  7. Compute e = OS2I(r XOR h) mod q
+ *|   F  8. Compute s = x(k - e) mod q
+ *|   F  9. if s == 0, restart at step 3.
+ *|   F 10. return (r,s)
+ *
+ */
+func SignToRS(rand io.Reader, priv *PrivateKey, h Hasher, msg []byte) (r, s *big.Int, err error) {
     var k *big.Int
 
     for {
@@ -188,7 +219,7 @@ func SignToRS(rand io.Reader, priv *PrivateKey, h hash.Hash, msg []byte) (r, s *
             return
         }
 
-        r, s, err = signUsingK(k, priv, h, msg)
+        r, s, err = SignUsingK(k, priv, h, msg)
         if err == ErrInvalidK {
             continue
         }
@@ -197,10 +228,15 @@ func SignToRS(rand io.Reader, priv *PrivateKey, h hash.Hash, msg []byte) (r, s *
     }
 }
 
-func signUsingK(k *big.Int, priv *PrivateKey, h hash.Hash, msg []byte) (r, s *big.Int, err error) {
-    if priv == nil || priv.Curve == nil || priv.X == nil || priv.Y == nil || priv.D == nil || !priv.Curve.IsOnCurve(priv.X, priv.Y) {
+// sign with k
+func SignUsingK(k *big.Int, priv *PrivateKey, hashFunc Hasher, msg []byte) (r, s *big.Int, err error) {
+    if priv == nil || priv.Curve == nil ||
+        priv.X == nil || priv.Y == nil ||
+        priv.D == nil || !priv.Curve.IsOnCurve(priv.X, priv.Y) {
         return nil, nil, ErrParametersNotSetUp
     }
+
+    h := hashFunc()
 
     curve := priv.Curve
     curveParams := curve.Params()
@@ -254,7 +290,7 @@ func signUsingK(k *big.Int, priv *PrivateKey, h hash.Hash, msg []byte) (r, s *bi
     e := new(big.Int)
     e.Mod(e.Xor(r, v), n)
 
-    // 7: t ← d(k - e) mod n
+    // 7: t ← x(k - e) mod n
     t := new(big.Int)
     t.Mod(t.Sub(k, e), n)
     t.Mod(t.Mul(d, t), n)
@@ -268,13 +304,38 @@ func signUsingK(k *big.Int, priv *PrivateKey, h hash.Hash, msg []byte) (r, s *bi
     return r, s, nil
 }
 
-func VerifyWithRS(pub *PublicKey, h hash.Hash, data []byte, r, s *big.Int) bool {
-    if pub == nil || pub.Curve == nil || pub.X == nil || pub.Y == nil || !pub.Curve.IsOnCurve(pub.X, pub.Y) {
+/**
+ *| IUF - EC-KCDSA verification
+ *|
+ *| I   1. Check the length of r:
+ *|         - if |H| > bitlen(q), r must be of length
+ *|           beta' = 8 * ceil(bitlen(q) / 8)
+ *|         - if |H| <= bitlen(q), r must be of length hsize
+ *| I   2. Check that s is in ]0,q[
+ *| IUF 3. Compute h = H(z||m)
+ *|   F 4. If |H| > bitlen(q), set h to beta' rightmost bits of
+ *|        bitstring h (w/ beta' = 8 * ceil(bitlen(q) / 8)), i.e.
+ *|        set h to I2BS(beta', BS2I(|H|, h) mod 2^beta')
+ *|   F 5. Compute e = OS2I(r XOR h) mod q
+ *|   F 6. Compute W' = sY + eG, where Y is the public key
+ *|   F 7. Compute r' = h(W'x)
+ *|   F 8. If |H| > bitlen(q), set r' to beta' rightmost bits of
+ *|        bitstring r' (w/ beta' = 8 * ceil(bitlen(q) / 8)), i.e.
+ *|        set r' to I2BS(beta', BS2I(|H|, r') mod 2^beta')
+ *|   F 9. Check if r == r'
+ *
+ */
+func VerifyWithRS(pub *PublicKey, hashFunc Hasher, data []byte, r, s *big.Int) bool {
+    if pub == nil || pub.Curve == nil ||
+        pub.X == nil || pub.Y == nil ||
+        !pub.Curve.IsOnCurve(pub.X, pub.Y) {
         return false
     }
     if r.Sign() <= 0 || s.Sign() <= 0 {
         return false
     }
+
+    h := hashFunc()
 
     curve := pub.Curve
     curveParams := pub.Curve.Params()
