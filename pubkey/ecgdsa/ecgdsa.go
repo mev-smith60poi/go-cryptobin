@@ -325,7 +325,7 @@ Retry:
     s.Mod(s.Add(kr, e), n)
     s.Mod(s.Mul(d, s), n)
 
-    if r.Cmp(zero) == 0 {
+    if s.Cmp(zero) == 0 {
         goto Retry
     }
 
