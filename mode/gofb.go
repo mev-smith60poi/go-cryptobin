@@ -1,5 +1,5 @@
 // implements the GOST 28147 OFB counter mode (GCTR).
-package cipher
+package mode
 
 import (
     "crypto/cipher"
