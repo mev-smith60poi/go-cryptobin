@@ -18,26 +18,20 @@ type Cipher struct {
 
 // key is 32 bytes, nonce is 8 bytes.
 func NewCipher(key, nonce []byte) (cipher.Stream, error) {
-    var fixedSizedKey [32]byte
-    if len(key) != 32 {
-        return nil, errors.New("go-cryptobin/salsa20: key size must be 32")
-    }
-
-    copy(fixedSizedKey[:], key)
-
-    return &Cipher{
-        key:   fixedSizedKey,
-        nonce: nonce,
-    }, nil
+    return NewCipherWithCounter(key, nonce, 0)
 }
 
 // key is 32 bytes, nonce is 8 bytes.
 func NewCipherWithCounter(key, nonce []byte, counter uint64) (cipher.Stream, error) {
-    var fixedSizedKey [32]byte
     if len(key) != 32 {
         return nil, errors.New("go-cryptobin/salsa20: key size must be 32")
     }
 
+    if len(nonce) != 8 {
+        return nil, errors.New("go-cryptobin/salsa20: nonce size must be 8 bytes")
+    }
+
+    var fixedSizedKey [32]byte
     copy(fixedSizedKey[:], key)
 
     return &Cipher{
