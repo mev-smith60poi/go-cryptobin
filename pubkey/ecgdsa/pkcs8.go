@@ -65,7 +65,7 @@ func MarshalPublicKey(pub *PublicKey) ([]byte, error) {
 
     oid, ok := OidFromNamedCurve(pub.Curve)
     if !ok {
-        return nil, errors.New("ecgdsa: unsupported ecgdsa curve")
+        return nil, errors.New("go-cryptobin/ecgdsa: unsupported ecgdsa curve")
     }
 
     var paramBytes []byte
@@ -78,7 +78,7 @@ func MarshalPublicKey(pub *PublicKey) ([]byte, error) {
     publicKeyAlgorithm.Parameters.FullBytes = paramBytes
 
     if !pub.Curve.IsOnCurve(pub.X, pub.Y) {
-        return nil, errors.New("ecgdsa: invalid elliptic curve public key")
+        return nil, errors.New("go-cryptobin/ecgdsa: invalid elliptic curve public key")
     }
 
     publicKeyBytes = elliptic.Marshal(pub.Curve, pub.X, pub.Y)
@@ -101,7 +101,7 @@ func ParsePublicKey(derBytes []byte) (pub *PublicKey, err error) {
     if err != nil {
         return
     } else if len(rest) != 0 {
-        err = errors.New("ecgdsa: trailing data after ASN.1 of public-key")
+        err = errors.New("go-cryptobin/ecgdsa: trailing data after ASN.1 of public-key")
         return
     }
 
@@ -115,25 +115,25 @@ func ParsePublicKey(derBytes []byte) (pub *PublicKey, err error) {
     der := cryptobyte.String(pki.PublicKey.RightAlign())
 
     if !oid.Equal(oidPublicKeyECGDSA) {
-        err = errors.New("ecgdsa: unknown public key algorithm")
+        err = errors.New("go-cryptobin/ecgdsa: unknown public key algorithm")
         return
     }
 
     paramsDer := cryptobyte.String(params.FullBytes)
     namedCurveOID := new(asn1.ObjectIdentifier)
     if !paramsDer.ReadASN1ObjectIdentifier(namedCurveOID) {
-        return nil, errors.New("ecgdsa: invalid parameters")
+        return nil, errors.New("go-cryptobin/ecgdsa: invalid parameters")
     }
 
     namedCurve := NamedCurveFromOid(*namedCurveOID)
     if namedCurve == nil {
-        err = errors.New("ecgdsa: unsupported ecgdsa curve")
+        err = errors.New("go-cryptobin/ecgdsa: unsupported ecgdsa curve")
         return
     }
 
     x, y := elliptic.Unmarshal(namedCurve, der)
     if x == nil {
-        err = errors.New("ecgdsa: failed to unmarshal elliptic curve point")
+        err = errors.New("go-cryptobin/ecgdsa: failed to unmarshal elliptic curve point")
         return
     }
 
@@ -152,13 +152,13 @@ func MarshalPrivateKey(key *PrivateKey) ([]byte, error) {
 
     oid, ok := OidFromNamedCurve(key.Curve)
     if !ok {
-        return nil, errors.New("ecgdsa: unsupported ecgdsa curve")
+        return nil, errors.New("go-cryptobin/ecgdsa: unsupported ecgdsa curve")
     }
 
     // 创建数据
     oidBytes, err := asn1.Marshal(oid)
     if err != nil {
-        return nil, errors.New("ecgdsa: failed to marshal algo param: " + err.Error())
+        return nil, errors.New("go-cryptobin/ecgdsa: failed to marshal algo param: " + err.Error())
     }
 
     privKey.Algo = pkix.AlgorithmIdentifier{
@@ -170,7 +170,7 @@ func MarshalPrivateKey(key *PrivateKey) ([]byte, error) {
 
     privKey.PrivateKey, err = marshalECPrivateKeyWithOID(key, nil)
     if err != nil {
-        return nil, errors.New("ecgdsa: failed to marshal EC private key while building PKCS#8: " + err.Error())
+        return nil, errors.New("go-cryptobin/ecgdsa: failed to marshal EC private key while building PKCS#8: " + err.Error())
     }
 
     return asn1.Marshal(privKey)
