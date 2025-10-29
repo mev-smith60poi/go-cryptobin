@@ -356,7 +356,7 @@ var testSigVec = []testVec{
         verification: true,
     },
 
-    // fali
+    // fail
     {
         secretKey: fromHex("47A50FB8BB7E77CD4EA275196DAEBFF3C104B34668B950EE6D1E2A569A473940"),
         publicKey: fromHex("6FD88E06683F486F67E13A62B7C6E4848042B465100F9C916CD42B85DD8AEFA5"),
