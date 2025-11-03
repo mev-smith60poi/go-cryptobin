@@ -77,6 +77,9 @@ func (curve *E521Curve) Add(x1, y1, x2, y2 *big.Int) (*big.Int, *big.Int) {
         return x1, y1
     }
 
+    panicIfNotOnCurve(curve, x1, y1)
+    panicIfNotOnCurve(curve, x2, y2)
+
     // x3 = (x1*y2 + y1*x2) / (1 + d*x1*x2*y1*y2)
     // y3 = (y1*y2 - x1*x2) / (1 - d*x1*x2*y1*y2)
 
@@ -110,7 +113,12 @@ func (curve *E521Curve) Add(x1, y1, x2, y2 *big.Int) (*big.Int, *big.Int) {
 
 // Double returns 2*(x,y)
 func (curve *E521Curve) Double(x1, y1 *big.Int) (*big.Int, *big.Int) {
-    return curve.Add(x1, y1, x1, y1)
+    panicIfNotOnCurve(curve, x1, y1)
+
+    x2 := new(big.Int).Set(x1)
+    y2 := new(big.Int).Set(y1)
+
+    return curve.Add(x2, y2, x2, y2)
 }
 
 func (curve *E521Curve) ScalarMult(x, y *big.Int, k []byte) (*big.Int, *big.Int) {

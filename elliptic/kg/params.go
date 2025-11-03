@@ -72,6 +72,9 @@ func (curve *KGCurve) Add(x1, y1, x2, y2 *big.Int) (*big.Int, *big.Int) {
         return nil, nil
     }
 
+    panicIfNotOnCurve(curve, x1, y1)
+    panicIfNotOnCurve(curve, x2, y2)
+
     y2MinusY1 := new(big.Int).Sub(y2, y1)
     x2MinusX1 := new(big.Int).Sub(x2, x1)
     x2MinusX1Inv := new(big.Int).ModInverse(x2MinusX1, curve.P)
@@ -92,23 +95,27 @@ func (curve *KGCurve) Add(x1, y1, x2, y2 *big.Int) (*big.Int, *big.Int) {
 }
 
 func (curve *KGCurve) Double(x, y *big.Int) (*big.Int, *big.Int) {
-    // 3 * x³ + a
+    panicIfNotOnCurve(curve, x, y)
+
+    // numerator = 3 * x³ + a
     x2 := new(big.Int).Mul(x, x)
     threeX2 := new(big.Int).Mul(big.NewInt(3), x2)
     numerator := new(big.Int).Add(threeX2, curve.A)
 
-    // 2 * y
+    // denomInv = 1 / (2 * y)
     twoY := new(big.Int).Mul(big.NewInt(2), y)
     denomInv := new(big.Int).ModInverse(twoY, curve.P)
 
-    // (3 * x³ + a) * (2 * y)
+    // lambda = (3 * x³ + a) / (2 * y)
     lambda := new(big.Int).Mul(numerator, denomInv)
     lambda.Mod(lambda, curve.P)
 
+    // x3 = lambda^2 - 2 * x
     x3 := new(big.Int).Mul(lambda, lambda)
     x3.Sub(x3, new(big.Int).Mul(big.NewInt(2), x))
     x3.Mod(x3, curve.P)
 
+    // y3 = (x - x^3) * lambda - y
     y3 := new(big.Int).Sub(x, x3)
     y3.Mul(lambda, y3)
     y3.Sub(y3, y)
